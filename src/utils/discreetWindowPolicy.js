@@ -3,6 +3,7 @@ const MAIN_WINDOW_OPTIONS = Object.freeze({
     frame: false,
     transparent: true,
     hasShadow: false,
+    roundedCorners: false,
     alwaysOnTop: true,
     backgroundColor: '#00000000',
 });
