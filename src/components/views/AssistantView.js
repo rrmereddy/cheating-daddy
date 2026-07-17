@@ -242,6 +242,23 @@ export class AssistantView extends LitElement {
             border-color: var(--accent);
         }
 
+        .model-select {
+            max-width: 155px;
+            height: 32px;
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            padding: 0 var(--space-sm);
+            background: var(--bg-elevated);
+            color: var(--text-secondary);
+            font-size: var(--font-size-xs);
+            cursor: pointer;
+            outline: none;
+        }
+
+        .model-select:focus {
+            border-color: var(--border-strong);
+        }
+
         .input-bar-inner input {
             flex: 1;
             background: none;
@@ -316,6 +333,8 @@ export class AssistantView extends LitElement {
         responses: { type: Array },
         currentResponseIndex: { type: Number },
         selectedProfile: { type: String },
+        textResponseModel: { type: String },
+        onTextResponseModelChange: { type: Function },
         onSendText: { type: Function },
         shouldAnimateResponse: { type: Boolean },
         isAnalyzing: { type: Boolean, state: true },
@@ -326,6 +345,8 @@ export class AssistantView extends LitElement {
         this.responses = [];
         this.currentResponseIndex = -1;
         this.selectedProfile = 'interview';
+        this.textResponseModel = 'gemini-3.5-flash';
+        this.onTextResponseModelChange = () => {};
         this.onSendText = () => {};
         this.isAnalyzing = false;
         this._animFrame = null;
@@ -472,8 +493,13 @@ export class AssistantView extends LitElement {
         if (textInput && textInput.value.trim()) {
             const message = textInput.value.trim();
             textInput.value = '';
-            await this.onSendText(message);
+            await this.onSendText(message, this.textResponseModel);
         }
+    }
+
+    handleTextResponseModelChange(e) {
+        this.textResponseModel = e.target.value;
+        this.onTextResponseModelChange(this.textResponseModel);
     }
 
     handleTextKeydown(e) {
@@ -721,6 +747,19 @@ export class AssistantView extends LitElement {
             }
 
             <div class="input-bar">
+                <select
+                    class="model-select"
+                    .value=${this.textResponseModel}
+                    @change=${this.handleTextResponseModelChange}
+                    aria-label="Response model"
+                >
+                    <option value="gemini-3.5-flash">Gemini 3.5 Flash</option>
+                    <option value="gemma-4-26b-a4b-it">Gemma 4</option>
+                    <option value="qwen/qwen3-32b">Qwen 3 32B</option>
+                    <option value="openai/gpt-oss-120b">GPT-OSS 120B</option>
+                    <option value="openai/gpt-oss-20b">GPT-OSS 20B</option>
+                    <option value="moonshotai/kimi-k2-instruct">Kimi K2</option>
+                </select>
                 <div class="input-bar-inner">
                     <input type="text" id="textInput" placeholder="Type a message..." @keydown=${this.handleTextKeydown} />
                 </div>

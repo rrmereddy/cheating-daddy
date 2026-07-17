@@ -370,6 +370,7 @@ export class CheatingDaddyApp extends LitElement {
         sessionActive: { type: Boolean },
         selectedProfile: { type: String },
         selectedLanguage: { type: String },
+        textResponseModel: { type: String },
         responses: { type: Array },
         currentResponseIndex: { type: Number },
         selectedScreenshotInterval: { type: String },
@@ -393,6 +394,7 @@ export class CheatingDaddyApp extends LitElement {
         this.sessionActive = false;
         this.selectedProfile = 'interview';
         this.selectedLanguage = 'en-US';
+        this.textResponseModel = 'gemini-3.5-flash';
         this.selectedScreenshotInterval = '5';
         this.selectedImageQuality = 'medium';
         this.layoutMode = 'normal';
@@ -443,6 +445,8 @@ export class CheatingDaddyApp extends LitElement {
             this.currentView = config.onboarded ? 'main' : 'onboarding';
             this.selectedProfile = prefs.selectedProfile || 'interview';
             this.selectedLanguage = prefs.selectedLanguage || 'en-US';
+            this.textResponseModel =
+                prefs.textResponseModel === 'gemini-2.5-flash' ? 'gemini-3.5-flash' : prefs.textResponseModel || 'gemini-3.5-flash';
             this.selectedScreenshotInterval = prefs.selectedScreenshotInterval || '5';
             this.selectedImageQuality = prefs.selectedImageQuality || 'medium';
             this.layoutMode = config.layout || 'normal';
@@ -686,14 +690,19 @@ export class CheatingDaddyApp extends LitElement {
         }
     }
 
-    async handleSendText(message) {
-        const result = await window.cheatingDaddy.sendTextMessage(message);
+    async handleSendText(message, model) {
+        const result = await window.cheatingDaddy.sendTextMessage(message, model);
         if (!result.success) {
             this.setStatus('Error sending message: ' + result.error);
         } else {
             this.setStatus('Message sent...');
             this._awaitingNewResponse = true;
         }
+    }
+
+    async handleTextResponseModelChange(model) {
+        this.textResponseModel = model;
+        await window.cheatingDaddy.storage.updatePreference('textResponseModel', model);
     }
 
     handleResponseIndexChanged(e) {
@@ -780,7 +789,9 @@ export class CheatingDaddyApp extends LitElement {
                         .responses=${this.responses}
                         .currentResponseIndex=${this.currentResponseIndex}
                         .selectedProfile=${this.selectedProfile}
-                        .onSendText=${msg => this.handleSendText(msg)}
+                        .textResponseModel=${this.textResponseModel}
+                        .onTextResponseModelChange=${model => this.handleTextResponseModelChange(model)}
+                        .onSendText=${(msg, model) => this.handleSendText(msg, model)}
                         .shouldAnimateResponse=${this.shouldAnimateResponse}
                         @response-index-changed=${this.handleResponseIndexChanged}
                         @response-animation-complete=${() => {

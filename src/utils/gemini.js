@@ -6,6 +6,7 @@ const { saveDebugAudio } = require('../audioUtils');
 const { getSystemPrompt } = require('./prompts');
 const { getAvailableModel, incrementLimitCount, getApiKey, getGroqApiKey, incrementCharUsage, getModelForToday } = require('../storage');
 const { connectCloud, sendCloudAudio, sendCloudText, sendCloudImage, closeCloud, isCloudActive, setOnTurnComplete } = require('./cloud');
+const { getTextResponseProvider } = require('./modelRouting');
 
 // Lazy-loaded to avoid circular dependency (localai.js imports from gemini.js)
 let _localai = null;
@@ -224,7 +225,7 @@ function stripThinkingTags(text) {
     return text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 }
 
-async function sendToGroq(transcription) {
+async function sendToGroq(transcription, requestedModel = null) {
     const groqApiKey = getGroqApiKey();
     if (!groqApiKey) {
         console.log('No Groq API key configured, skipping Groq response');
@@ -236,7 +237,7 @@ async function sendToGroq(transcription) {
         return;
     }
 
-    const modelToUse = getModelForToday();
+    const modelToUse = requestedModel || getModelForToday();
     if (!modelToUse) {
         console.log('All Groq daily limits exhausted');
         sendToRenderer('update-status', 'Groq limits reached for today');
@@ -339,7 +340,7 @@ async function sendToGroq(transcription) {
     }
 }
 
-async function sendToGemma(transcription) {
+async function sendToGoogleTextModel(transcription, model = 'gemma-4-26b-a4b-it') {
     const apiKey = getApiKey();
     if (!apiKey) {
         console.log('No Gemini API key configured');
@@ -347,11 +348,11 @@ async function sendToGemma(transcription) {
     }
 
     if (!transcription || transcription.trim() === '') {
-        console.log('Empty transcription, skipping Gemma');
+        console.log('Empty transcription, skipping Google text model');
         return;
     }
 
-    console.log('Sending to Gemma:', transcription.substring(0, 100) + '...');
+    console.log(`Sending to ${model}:`, transcription.substring(0, 100) + '...');
 
     groqConversationHistory.push({
         role: 'user',
@@ -376,7 +377,7 @@ async function sendToGemma(transcription) {
         ];
 
         const response = await ai.models.generateContentStream({
-            model: 'gemma-4-26b-a4b-it',
+            model,
             contents: messagesWithSystem,
         });
 
@@ -397,7 +398,11 @@ async function sendToGemma(transcription) {
         const inputChars = systemPromptChars + historyChars;
         const outputChars = fullText.length;
 
-        incrementCharUsage('gemini', 'gemma-4-26b-a4b-it', inputChars + outputChars);
+        if (model === 'gemma-4-26b-a4b-it') {
+            incrementCharUsage('gemini', model, inputChars + outputChars);
+        } else {
+            incrementLimitCount(model);
+        }
 
         if (fullText.trim()) {
             groqConversationHistory.push({
@@ -412,11 +417,11 @@ async function sendToGemma(transcription) {
             saveConversationTurn(transcription, fullText);
         }
 
-        console.log('Gemma response completed');
+        console.log(`${model} response completed`);
         sendToRenderer('update-status', 'Listening...');
     } catch (error) {
-        console.error('Error calling Gemma API:', error);
-        sendToRenderer('update-status', 'Gemma error: ' + error.message);
+        console.error(`Error calling ${model}:`, error);
+        sendToRenderer('update-status', `${model} error: ${error.message}`);
     }
 }
 
@@ -483,7 +488,7 @@ async function initializeGeminiSession(apiKey, customPrompt = '', profile = 'int
                             if (hasGroqKey()) {
                                 sendToGroq(currentTranscription);
                             } else {
-                                sendToGemma(currentTranscription);
+                                sendToGoogleTextModel(currentTranscription);
                             }
                             currentTranscription = '';
                         }
@@ -581,7 +586,10 @@ async function attemptReconnect() {
             if (contextMessage) {
                 try {
                     console.log('Restoring conversation context...');
-                    await session.sendRealtimeInput({ text: contextMessage });
+                    session.sendClientContent({
+                        turns: [{ role: 'user', parts: [{ text: contextMessage }] }],
+                        turnComplete: false,
+                    });
                 } catch (contextError) {
                     console.error('Failed to restore context:', contextError);
                     // Continue without context - better than failing
@@ -974,7 +982,7 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
         }
     });
 
-    secureHandle(ipcMain, 'send-text-message', async (event, text) => {
+    secureHandle(ipcMain, 'send-text-message', async (event, text, model) => {
         if (!text || typeof text !== 'string' || text.trim().length === 0) {
             return { success: false, error: 'Invalid text message' };
         }
@@ -1005,13 +1013,13 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
         try {
             console.log('Sending text message:', text);
 
-            if (hasGroqKey()) {
-                sendToGroq(text.trim());
+            const provider = getTextResponseProvider(model);
+            if (provider === 'groq') {
+                if (!hasGroqKey()) return { success: false, error: 'A Groq API key is required for the selected model' };
+                await sendToGroq(text.trim(), model);
             } else {
-                sendToGemma(text.trim());
+                await sendToGoogleTextModel(text.trim(), model);
             }
-
-            await geminiSessionRef.current.sendRealtimeInput({ text: text.trim() });
             return { success: true };
         } catch (error) {
             console.error('Error sending text:', error);

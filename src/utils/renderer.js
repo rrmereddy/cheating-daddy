@@ -706,14 +706,14 @@ function stopCapture() {
 }
 
 // Send text message to Gemini
-async function sendTextMessage(text) {
+async function sendTextMessage(text, model) {
     if (!text || text.trim().length === 0) {
         console.warn('Cannot send empty text message');
         return { success: false, error: 'Empty message' };
     }
 
     try {
-        const result = await ipcRenderer.invoke('send-text-message', text);
+        const result = await ipcRenderer.invoke('send-text-message', text, model);
         if (result.success) {
             console.log('Text message sent successfully');
         } else {

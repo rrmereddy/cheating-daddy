@@ -1,5 +1,6 @@
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
+const { getTextResponseProvider } = require('./modelRouting');
 
 const RENDERER_ROOT = path.resolve(__dirname, '..');
 const ALLOWED_EXTERNAL_HOSTS = new Set([
@@ -62,7 +63,11 @@ function validateIpcArguments(channel, args) {
     if (['storage:update-config', 'storage:update-preference'].includes(channel)) assertString(args[0], `${channel} key`, 128);
     if (['storage:set-api-key', 'storage:set-groq-api-key'].includes(channel)) assertString(args[0], `${channel} value`, 8_192);
     if (['send-audio-content', 'send-mic-audio-content', 'send-image-content'].includes(channel)) assertMediaPayload(args[0], channel);
-    if (channel === 'send-text-message') assertString(args[0], 'message', 100_000);
+    if (channel === 'send-text-message') {
+        assertString(args[0], 'message', 100_000);
+        assertString(args[1], 'model', 128);
+        getTextResponseProvider(args[1]);
+    }
     if (channel === 'update-google-search-setting') assertBoolean(args[0], 'enabled');
     if (channel === 'view-changed') {
         assertString(args[0], 'view', 32);
