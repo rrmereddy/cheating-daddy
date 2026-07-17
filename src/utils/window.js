@@ -1,6 +1,7 @@
 const { BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
 const path = require('node:path');
 const storage = require('../storage');
+const { MAIN_WINDOW_OPTIONS, applyDiscreetWindowPolicy } = require('./discreetWindowPolicy');
 
 let mouseEventsIgnored = false;
 
@@ -16,11 +17,7 @@ function createWindow(sendToRenderer, geminiSessionRef) {
         height: windowHeight,
         minWidth: MIN_WINDOW_SIZE.width,
         minHeight: MIN_WINDOW_SIZE.height,
-        resizable: true,
-        frame: false,
-        transparent: true,
-        hasShadow: false,
-        alwaysOnTop: true,
+        ...MAIN_WINDOW_OPTIONS,
         webPreferences: {
             nodeIntegration: true,
             contextIsolation: false, // TODO: change to true
@@ -29,7 +26,6 @@ function createWindow(sendToRenderer, geminiSessionRef) {
             webSecurity: true,
             allowRunningInsecureContent: false,
         },
-        backgroundColor: '#00000000',
     });
 
     const { session, desktopCapturer } = require('electron');
@@ -42,30 +38,7 @@ function createWindow(sendToRenderer, geminiSessionRef) {
         { useSystemPicker: true }
     );
 
-    mainWindow.setContentProtection(true);
-    mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-
-    // Hide from Windows taskbar
-    if (process.platform === 'win32') {
-        try {
-            mainWindow.setSkipTaskbar(true);
-        } catch (error) {
-            console.warn('Could not hide from taskbar:', error.message);
-        }
-    }
-
-    // Hide from Mission Control on macOS
-    if (process.platform === 'darwin') {
-        try {
-            mainWindow.setHiddenInMissionControl(true);
-        } catch (error) {
-            console.warn('Could not hide from Mission Control:', error.message);
-        }
-    }
-
-    if (process.platform === 'win32') {
-        mainWindow.setAlwaysOnTop(true, 'screen-saver', 1);
-    }
+    applyDiscreetWindowPolicy(mainWindow);
 
     mainWindow.loadFile(path.join(__dirname, '../index.html'));
 
@@ -331,7 +304,6 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
             return { success: false, error: error.message };
         }
     });
-
 }
 
 module.exports = {
