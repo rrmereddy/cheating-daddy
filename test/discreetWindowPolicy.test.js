@@ -1,7 +1,12 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 
-const { ALL_WORKSPACES_OPTIONS, MAIN_WINDOW_OPTIONS, applyDiscreetWindowPolicy } = require('../src/utils/discreetWindowPolicy');
+const {
+    ALL_WORKSPACES_OPTIONS,
+    MAIN_WINDOW_OPTIONS,
+    applyDiscreetWindowPolicy,
+    createSecureWebPreferences,
+} = require('../src/utils/discreetWindowPolicy');
 
 function createWindowDouble() {
     const calls = [];
@@ -30,6 +35,18 @@ test('main window remains a low-clutter transparent overlay', () => {
         hasShadow: false,
         alwaysOnTop: true,
         backgroundColor: '#00000000',
+    });
+});
+
+test('renderer stays isolated from Node and Electron internals', () => {
+    assert.deepEqual(createSecureWebPreferences('/app/preload.js'), {
+        preload: '/app/preload.js',
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        backgroundThrottling: false,
+        webSecurity: true,
+        allowRunningInsecureContent: false,
     });
 });
 

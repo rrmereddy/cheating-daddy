@@ -1,7 +1,8 @@
 const { BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
 const path = require('node:path');
 const storage = require('../storage');
-const { MAIN_WINDOW_OPTIONS, applyDiscreetWindowPolicy } = require('./discreetWindowPolicy');
+const { MAIN_WINDOW_OPTIONS, applyDiscreetWindowPolicy, createSecureWebPreferences } = require('./discreetWindowPolicy');
+const { secureHandle, secureOn } = require('./ipcSecurity');
 
 let mouseEventsIgnored = false;
 
@@ -18,14 +19,7 @@ function createWindow(sendToRenderer, geminiSessionRef) {
         minWidth: MIN_WINDOW_SIZE.width,
         minHeight: MIN_WINDOW_SIZE.height,
         ...MAIN_WINDOW_OPTIONS,
-        webPreferences: {
-            nodeIntegration: true,
-            contextIsolation: false, // TODO: change to true
-            backgroundThrottling: false,
-            enableBlinkFeatures: 'GetDisplayMedia',
-            webSecurity: true,
-            allowRunningInsecureContent: false,
-        },
+        webPreferences: createSecureWebPreferences(path.join(__dirname, '../preload.js')),
     });
 
     const { session, desktopCapturer } = require('electron');
@@ -41,6 +35,8 @@ function createWindow(sendToRenderer, geminiSessionRef) {
     applyDiscreetWindowPolicy(mainWindow);
 
     mainWindow.loadFile(path.join(__dirname, '../index.html'));
+    mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    mainWindow.webContents.on('will-navigate', event => event.preventDefault());
 
     // After window is created, initialize keybinds
     mainWindow.webContents.once('dom-ready', () => {
@@ -267,7 +263,7 @@ function updateGlobalShortcuts(keybinds, mainWindow, sendToRenderer, geminiSessi
 }
 
 function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
-    ipcMain.on('view-changed', (event, view) => {
+    secureOn(ipcMain, 'view-changed', (event, view) => {
         if (!mainWindow.isDestroyed()) {
             if (view !== 'assistant') {
                 mainWindow.setIgnoreMouseEvents(false);
@@ -275,19 +271,19 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
         }
     });
 
-    ipcMain.handle('window-minimize', () => {
+    secureHandle(ipcMain, 'window-minimize', () => {
         if (!mainWindow.isDestroyed()) {
             mainWindow.minimize();
         }
     });
 
-    ipcMain.on('update-keybinds', (event, newKeybinds) => {
+    secureOn(ipcMain, 'update-keybinds', (event, newKeybinds) => {
         if (!mainWindow.isDestroyed()) {
             updateGlobalShortcuts(newKeybinds, mainWindow, sendToRenderer, geminiSessionRef);
         }
     });
 
-    ipcMain.handle('toggle-window-visibility', async event => {
+    secureHandle(ipcMain, 'toggle-window-visibility', async event => {
         try {
             if (mainWindow.isDestroyed()) {
                 return { success: false, error: 'Window has been destroyed' };

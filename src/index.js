@@ -6,6 +6,7 @@ const { app, BrowserWindow, shell, ipcMain } = require('electron');
 const { createWindow, updateGlobalShortcuts } = require('./utils/window');
 const { setupGeminiIpcHandlers, stopMacOSAudioCapture, sendToRenderer } = require('./utils/gemini');
 const storage = require('./storage');
+const { secureHandle, secureOn } = require('./utils/ipcSecurity');
 
 const geminiSessionRef = { current: null };
 let mainWindow = null;
@@ -50,7 +51,7 @@ app.on('activate', () => {
 
 function setupStorageIpcHandlers() {
     // ============ CONFIG ============
-    ipcMain.handle('storage:get-config', async () => {
+    secureHandle(ipcMain, 'storage:get-config', async () => {
         try {
             return { success: true, data: storage.getConfig() };
         } catch (error) {
@@ -59,7 +60,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:set-config', async (event, config) => {
+    secureHandle(ipcMain, 'storage:set-config', async (event, config) => {
         try {
             storage.setConfig(config);
             return { success: true };
@@ -69,7 +70,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:update-config', async (event, key, value) => {
+    secureHandle(ipcMain, 'storage:update-config', async (event, key, value) => {
         try {
             storage.updateConfig(key, value);
             return { success: true };
@@ -80,7 +81,7 @@ function setupStorageIpcHandlers() {
     });
 
     // ============ CREDENTIALS ============
-    ipcMain.handle('storage:get-credentials', async () => {
+    secureHandle(ipcMain, 'storage:get-credentials', async () => {
         try {
             return { success: true, data: storage.getCredentials() };
         } catch (error) {
@@ -89,7 +90,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:set-credentials', async (event, credentials) => {
+    secureHandle(ipcMain, 'storage:set-credentials', async (event, credentials) => {
         try {
             storage.setCredentials(credentials);
             return { success: true };
@@ -99,7 +100,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:get-api-key', async () => {
+    secureHandle(ipcMain, 'storage:get-api-key', async () => {
         try {
             return { success: true, data: storage.getApiKey() };
         } catch (error) {
@@ -108,7 +109,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:set-api-key', async (event, apiKey) => {
+    secureHandle(ipcMain, 'storage:set-api-key', async (event, apiKey) => {
         try {
             storage.setApiKey(apiKey);
             return { success: true };
@@ -118,7 +119,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:get-groq-api-key', async () => {
+    secureHandle(ipcMain, 'storage:get-groq-api-key', async () => {
         try {
             return { success: true, data: storage.getGroqApiKey() };
         } catch (error) {
@@ -127,7 +128,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:set-groq-api-key', async (event, groqApiKey) => {
+    secureHandle(ipcMain, 'storage:set-groq-api-key', async (event, groqApiKey) => {
         try {
             storage.setGroqApiKey(groqApiKey);
             return { success: true };
@@ -138,7 +139,7 @@ function setupStorageIpcHandlers() {
     });
 
     // ============ PREFERENCES ============
-    ipcMain.handle('storage:get-preferences', async () => {
+    secureHandle(ipcMain, 'storage:get-preferences', async () => {
         try {
             return { success: true, data: storage.getPreferences() };
         } catch (error) {
@@ -147,7 +148,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:set-preferences', async (event, preferences) => {
+    secureHandle(ipcMain, 'storage:set-preferences', async (event, preferences) => {
         try {
             storage.setPreferences(preferences);
             return { success: true };
@@ -157,7 +158,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:update-preference', async (event, key, value) => {
+    secureHandle(ipcMain, 'storage:update-preference', async (event, key, value) => {
         try {
             storage.updatePreference(key, value);
             return { success: true };
@@ -168,7 +169,7 @@ function setupStorageIpcHandlers() {
     });
 
     // ============ KEYBINDS ============
-    ipcMain.handle('storage:get-keybinds', async () => {
+    secureHandle(ipcMain, 'storage:get-keybinds', async () => {
         try {
             return { success: true, data: storage.getKeybinds() };
         } catch (error) {
@@ -177,7 +178,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:set-keybinds', async (event, keybinds) => {
+    secureHandle(ipcMain, 'storage:set-keybinds', async (event, keybinds) => {
         try {
             storage.setKeybinds(keybinds);
             return { success: true };
@@ -188,7 +189,7 @@ function setupStorageIpcHandlers() {
     });
 
     // ============ HISTORY ============
-    ipcMain.handle('storage:get-all-sessions', async () => {
+    secureHandle(ipcMain, 'storage:get-all-sessions', async () => {
         try {
             return { success: true, data: storage.getAllSessions() };
         } catch (error) {
@@ -197,7 +198,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:get-session', async (event, sessionId) => {
+    secureHandle(ipcMain, 'storage:get-session', async (event, sessionId) => {
         try {
             return { success: true, data: storage.getSession(sessionId) };
         } catch (error) {
@@ -206,7 +207,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:save-session', async (event, sessionId, data) => {
+    secureHandle(ipcMain, 'storage:save-session', async (event, sessionId, data) => {
         try {
             storage.saveSession(sessionId, data);
             return { success: true };
@@ -216,7 +217,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:delete-session', async (event, sessionId) => {
+    secureHandle(ipcMain, 'storage:delete-session', async (event, sessionId) => {
         try {
             storage.deleteSession(sessionId);
             return { success: true };
@@ -226,7 +227,7 @@ function setupStorageIpcHandlers() {
         }
     });
 
-    ipcMain.handle('storage:delete-all-sessions', async () => {
+    secureHandle(ipcMain, 'storage:delete-all-sessions', async () => {
         try {
             storage.deleteAllSessions();
             return { success: true };
@@ -237,7 +238,7 @@ function setupStorageIpcHandlers() {
     });
 
     // ============ LIMITS ============
-    ipcMain.handle('storage:get-today-limits', async () => {
+    secureHandle(ipcMain, 'storage:get-today-limits', async () => {
         try {
             return { success: true, data: storage.getTodayLimits() };
         } catch (error) {
@@ -247,7 +248,7 @@ function setupStorageIpcHandlers() {
     });
 
     // ============ CLEAR ALL ============
-    ipcMain.handle('storage:clear-all', async () => {
+    secureHandle(ipcMain, 'storage:clear-all', async () => {
         try {
             storage.clearAllData();
             return { success: true };
@@ -259,11 +260,11 @@ function setupStorageIpcHandlers() {
 }
 
 function setupGeneralIpcHandlers() {
-    ipcMain.handle('get-app-version', async () => {
+    secureHandle(ipcMain, 'get-app-version', async () => {
         return app.getVersion();
     });
 
-    ipcMain.handle('quit-application', async event => {
+    secureHandle(ipcMain, 'quit-application', async event => {
         try {
             stopMacOSAudioCapture();
             app.quit();
@@ -274,7 +275,7 @@ function setupGeneralIpcHandlers() {
         }
     });
 
-    ipcMain.handle('open-external', async (event, url) => {
+    secureHandle(ipcMain, 'open-external', async (event, url) => {
         try {
             await shell.openExternal(url);
             return { success: true };
@@ -284,7 +285,7 @@ function setupGeneralIpcHandlers() {
         }
     });
 
-    ipcMain.on('update-keybinds', (event, newKeybinds) => {
+    secureOn(ipcMain, 'update-keybinds', (event, newKeybinds) => {
         if (mainWindow) {
             // Also save to storage
             storage.setKeybinds(newKeybinds);
@@ -293,7 +294,7 @@ function setupGeneralIpcHandlers() {
     });
 
     // Debug logging from renderer
-    ipcMain.on('log-message', (event, msg) => {
+    secureOn(ipcMain, 'log-message', (event, msg) => {
         console.log(msg);
     });
 }

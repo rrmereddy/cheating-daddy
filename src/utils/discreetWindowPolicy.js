@@ -9,6 +9,18 @@ const MAIN_WINDOW_OPTIONS = Object.freeze({
 
 const ALL_WORKSPACES_OPTIONS = Object.freeze({ visibleOnFullScreen: true });
 
+function createSecureWebPreferences(preloadPath) {
+    return {
+        preload: preloadPath,
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        backgroundThrottling: false,
+        webSecurity: true,
+        allowRunningInsecureContent: false,
+    };
+}
+
 function warnPolicyFailure(feature, error) {
     console.warn(`Could not apply discreet window policy (${feature}):`, error.message);
 }
@@ -40,4 +52,5 @@ module.exports = {
     ALL_WORKSPACES_OPTIONS,
     MAIN_WINDOW_OPTIONS,
     applyDiscreetWindowPolicy,
+    createSecureWebPreferences,
 };
