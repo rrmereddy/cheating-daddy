@@ -33,7 +33,7 @@ test('main window remains a low-clutter transparent overlay', () => {
         frame: false,
         transparent: true,
         hasShadow: false,
-        roundedCorners: false,
+        roundedCorners: true,
         alwaysOnTop: true,
         backgroundColor: '#00000000',
     });
