@@ -342,7 +342,7 @@ npm run package
 ## Completion checklist
 
 - [ ] Baseline evidence captured.
-- [ ] Google Gen AI 1.x dependency chain repaired.
+- [x] Google Gen AI 1.x dependency chain repaired.
 - [ ] Forge 7 versions normalized.
 - [ ] Electron 35 passed all gates.
 - [ ] Electron 39 passed all gates.

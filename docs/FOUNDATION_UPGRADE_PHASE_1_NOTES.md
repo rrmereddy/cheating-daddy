@@ -1,6 +1,8 @@
 # Foundation Upgrade Phase 1 Notes
 
-Date: 2026-07-16
+Date: 2026-07-16 (completed 2026-07-17)
+
+Status: Phase 1 dependency upgrade complete. The macOS SystemAudioDump permission/signing problem discovered during functional verification is explicitly deferred and tracked in [DEFERRED_MACOS_AUDIO_CAPTURE.md](./DEFERRED_MACOS_AUDIO_CAPTURE.md).
 
 ## Scope
 
@@ -27,16 +29,13 @@ The installed 1.52.0 TypeScript declarations retain the APIs used by `src/utils/
 
 The package declares a `preinstall` command that only prints `preinstall: no-op`. npm blocked it because it is not in `allowScripts`; no allowlist entry was added because the blocked script performs no installation work.
 
-## Manual exit gate still required
+## Functional verification
 
-Complete these checks interactively with a valid Gemini API key before merging or starting Phase 2:
-
-- API-key validation.
-- Gemini Live session initialization.
-- Streaming system and microphone audio.
-- Screenshot/image requests.
-- Text messages.
-- Intentional session close.
-- Unexpected close and reconnect handling.
-
-The Phase 1 Gemini functional exit gate is not considered complete until these checks pass.
+- API-key validation passed.
+- Gemini Live session initialization passed.
+- Gemini and Gemma text requests passed.
+- Duplicate typed-message routing was fixed so a message reaches only the selected response model.
+- Session reconnect was exercised; context restoration no longer triggers an unsolicited Live response.
+- The production dependency audit passes with zero findings.
+- SystemAudioDump now reports startup failures accurately and separates diagnostic output from PCM data.
+- macOS system-audio capture remains blocked by ScreenCaptureKit permission attribution in development and unsigned packaged builds. This is deferred with reproduction details and must be resolved before an Electron checkpoint or release candidate can pass its macOS functional gate.

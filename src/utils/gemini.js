@@ -7,6 +7,7 @@ const { getSystemPrompt } = require('./prompts');
 const { getAvailableModel, incrementLimitCount, getApiKey, getGroqApiKey, incrementCharUsage, getModelForToday } = require('../storage');
 const { connectCloud, sendCloudAudio, sendCloudText, sendCloudImage, closeCloud, isCloudActive, setOnTurnComplete } = require('./cloud');
 const { getTextResponseProvider } = require('./modelRouting');
+const { waitForChildProcessReadiness } = require('./childProcessStartup');
 
 // Lazy-loaded to avoid circular dependency (localai.js imports from gemini.js)
 let _localai = null;
@@ -651,7 +652,7 @@ function killExistingSystemAudioDump() {
 }
 
 async function startMacOSAudioCapture(geminiSessionRef) {
-    if (process.platform !== 'darwin') return false;
+    if (process.platform !== 'darwin') return { success: false, error: 'macOS audio capture is only available on macOS' };
 
     // Kill any existing SystemAudioDump processes first
     await killExistingSystemAudioDump();
@@ -677,14 +678,17 @@ async function startMacOSAudioCapture(geminiSessionRef) {
         },
     };
 
-    systemAudioProc = spawn(systemAudioPath, [], spawnOptions);
+    const child = spawn(systemAudioPath, [], spawnOptions);
+    systemAudioProc = child;
+    let startupStderr = '';
+    let startupOutput = Buffer.alloc(0);
+    let startupVerified = false;
+    let markReady;
+    const readyPromise = new Promise(resolve => {
+        markReady = resolve;
+    });
 
-    if (!systemAudioProc.pid) {
-        console.error('Failed to start SystemAudioDump');
-        return false;
-    }
-
-    console.log('SystemAudioDump started with PID:', systemAudioProc.pid);
+    console.log('SystemAudioDump spawned with PID:', child.pid);
 
     const CHUNK_DURATION = 0.1;
     const SAMPLE_RATE = 24000;
@@ -694,7 +698,7 @@ async function startMacOSAudioCapture(geminiSessionRef) {
 
     let audioBuffer = Buffer.alloc(0);
 
-    systemAudioProc.stdout.on('data', data => {
+    const processAudioData = data => {
         audioBuffer = Buffer.concat([audioBuffer, data]);
 
         while (audioBuffer.length >= CHUNK_SIZE) {
@@ -722,23 +726,63 @@ async function startMacOSAudioCapture(geminiSessionRef) {
         if (audioBuffer.length > maxBufferSize) {
             audioBuffer = audioBuffer.slice(-maxBufferSize);
         }
+    };
+
+    child.stdout.on('data', data => {
+        if (startupVerified) {
+            processAudioData(data);
+            return;
+        }
+
+        startupOutput = Buffer.concat([startupOutput, data]);
+        const readyMarker = Buffer.from('Entering main loop...\n');
+        const markerIndex = startupOutput.indexOf(readyMarker);
+        if (markerIndex === -1) return;
+
+        const audioStart = markerIndex + readyMarker.length;
+        const diagnostics = startupOutput.subarray(0, audioStart).toString('utf8').trim();
+        if (diagnostics) console.log(`SystemAudioDump startup:\n${diagnostics}`);
+        startupVerified = true;
+        markReady();
+
+        const initialAudio = startupOutput.subarray(audioStart);
+        startupOutput = Buffer.alloc(0);
+        if (initialAudio.length > 0) processAudioData(initialAudio);
     });
 
-    systemAudioProc.stderr.on('data', data => {
-        console.error('SystemAudioDump stderr:', data.toString());
+    child.stderr.on('data', data => {
+        const message = data.toString();
+        startupStderr += message;
+        console.error('SystemAudioDump stderr:', message);
     });
 
-    systemAudioProc.on('close', code => {
+    child.on('close', code => {
         console.log('SystemAudioDump process closed with code:', code);
-        systemAudioProc = null;
+        if (systemAudioProc === child) {
+            systemAudioProc = null;
+            if (startupVerified && code !== 0) sendToRenderer('update-status', `System audio stopped unexpectedly (code ${code})`);
+        }
     });
 
-    systemAudioProc.on('error', err => {
+    child.on('error', err => {
         console.error('SystemAudioDump process error:', err);
-        systemAudioProc = null;
+        if (systemAudioProc === child) systemAudioProc = null;
     });
 
-    return true;
+    const startup = await waitForChildProcessReadiness(child, readyPromise);
+    if (!startup.success) {
+        if (systemAudioProc === child) systemAudioProc = null;
+        const stdoutDetails = startupOutput
+            .toString('utf8')
+            .replace(/[^\x20-\x7E\n\r\t]/g, '')
+            .trim();
+        const details = startupStderr.trim() || stdoutDetails || startup.error;
+        console.error('SystemAudioDump failed to start:', details);
+        return { success: false, error: details };
+    }
+
+    console.log('SystemAudioDump startup verified');
+    return { success: true };
 }
 
 function convertStereoToMono(stereoBuffer) {
@@ -1036,8 +1080,7 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
         }
 
         try {
-            const success = await startMacOSAudioCapture(geminiSessionRef);
-            return { success };
+            return await startMacOSAudioCapture(geminiSessionRef);
         } catch (error) {
             console.error('Error starting macOS audio capture:', error);
             return { success: false, error: error.message };

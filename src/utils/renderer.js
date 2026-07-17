@@ -361,6 +361,11 @@ async function startCapture(screenshotIntervalSeconds = 5, imageQuality = 'mediu
         console.log('Manual mode enabled - screenshots will be captured on demand only');
     } catch (err) {
         console.error('Error starting capture:', err);
+        if (isMacOS) {
+            await ipcRenderer.invoke('stop-macos-audio').catch(stopError => {
+                console.error('Error rolling back macOS audio capture:', stopError);
+            });
+        }
         cheatingDaddy.setStatus('error');
     }
 }
