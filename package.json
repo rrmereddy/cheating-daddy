@@ -50,12 +50,12 @@
         "@electron-forge/plugin-fuses": "7.11.2",
         "@electron/fuses": "^1.8.0",
         "@reforged/maker-appimage": "^5.0.0",
-        "electron": "^30.0.5",
+        "electron": "^35.7.5",
         "prettier": "^3.9.5",
         "typescript": "^5.9.3"
     },
     "allowScripts": {
-        "electron@30.5.1": true,
+        "electron@35.7.5": true,
         "electron-winstaller@5.4.0": true,
         "fs-xattr@0.3.1": true,
         "macos-alias@0.2.12": true,
