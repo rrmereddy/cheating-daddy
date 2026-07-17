@@ -7,6 +7,10 @@ module.exports = {
             unpack: '**/{onnxruntime-node,onnxruntime-common,@huggingface/transformers,sharp,@img}/**',
         },
         extraResource: ['./src/assets/SystemAudioDump'],
+        extendInfo: {
+            NSAudioCaptureUsageDescription: 'Cheating Daddy captures system audio when you start an assistant session.',
+            NSMicrophoneUsageDescription: 'Cheating Daddy uses the microphone when you start an assistant session.',
+        },
         name: 'Cheating Daddy',
         icon: 'src/assets/logo',
         // use `security find-identity -v -p codesigning` to find your identity
